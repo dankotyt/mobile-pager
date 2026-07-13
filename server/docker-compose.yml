@@ -1,0 +1,37 @@
+# === РЕЖИМЫ ===
+# ТЕСТ: локальный Docker на ПК, KC_HOSTNAME=192.168.0.198
+# ПРОД: удалённый сервер, KC_HOSTNAME=90.62.64.112
+# Для переключения — измените KC_HOSTNAME в .env файле.
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    command: start-dev
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME: ${KC_HOSTNAME:-192.168.0.198}  # ТЕСТ: 192.168.0.198 | ПРОД: 90.62.64.112
+    ports:
+      - "8080:8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+    restart: unless-stopped
+
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      SESSION_SECRET: ${SESSION_SECRET}
+      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN}  # ТЕСТ: * | ПРОД: http://90.62.64.112
+      KEYCLOAK_REALM_URL: http://keycloak:8080/realms/pager
+      KEYCLOAK_AUTH_SERVER_URL: http://keycloak:8080
+      ALERT_TIMEOUT_MS: 60000
+    depends_on:
+      - keycloak
+    restart: unless-stopped
+
+volumes:
+  keycloak_data:

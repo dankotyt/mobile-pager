@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    === РЕЖИМЫ ===
+    ТЕСТ: разрешаем HTTP для локальных IP (10.0.2.2, 192.168.x.x)
+    ПРОД: разрешаем HTTP для IP сервера (90.62.64.112)
+    Для переключения — раскомментируйте нужные строки.
+-->
+<network-security-config>
+    <!-- ======================== ТЕСТ (локальная разработка) ======================== -->
+    <domain-config cleartextTrafficPermitted="true">
+        <!-- Эмулятор Android -->
+        <domain includeSubdomains="true">10.0.2.2</domain>
+        <domain includeSubdomains="true">localhost</domain>
+        <domain includeSubdomains="true">10.0.3.2</domain>
+        <!-- Локальная сеть ПК -->
+        <domain includeSubdomains="true">192.168.1.50</domain>
+        <domain includeSubdomains="true">192.168.0.198</domain>
+        <domain includeSubdomains="true">192.168.0</domain>
+        <domain includeSubdomains="true">192.168.1</domain>
+    </domain-config>
+    <!-- ======================================================================== -->
+
+    <!-- ======================== ПРОД (удалённый сервер) ======================== -->
+    <!-- <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">90.62.64.112</domain>
+    </domain-config> -->
+    <!-- ======================================================================== -->
+</network-security-config>
