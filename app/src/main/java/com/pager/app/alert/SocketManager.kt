@@ -54,7 +54,8 @@ class SocketManager(
                     list.add(DutyUser(
                         id = obj.optString("id"),
                         status = obj.optString("status"),
-                        isDispatcher = obj.optBoolean("isDispatcher")
+                        isDispatcher = obj.optBoolean("isDispatcher"),
+                        onCall = obj.optBoolean("onCall")
                     ))
                 }
                 service.onClientsUpdate(list)
@@ -89,6 +90,38 @@ class SocketManager(
                 service.onLogUpdate(parseLogEntry(data))
             }
 
+            // ---------- Звонки ----------
+            socket?.on("incoming_call") { args ->
+                val data = args.getOrNull(0) as? JSONObject ?: return@on
+                service.onIncomingCall(data.optString("from"), data.optString("callId"))
+            }
+
+            socket?.on("call_accepted") { args ->
+                val data = args.getOrNull(0) as? JSONObject ?: return@on
+                service.onCallAcceptedByRemote(data?.optString("by"), data?.optString("callId"))
+            }
+
+            socket?.on("call_rejected") { args ->
+                val data = args.getOrNull(0) as? JSONObject ?: return@on
+                service.onCallRejectedByRemote(data?.optString("by"))
+            }
+
+            socket?.on("call_ended") { args ->
+                val data = args.getOrNull(0) as? JSONObject ?: return@on
+                service.onCallEndedByRemote(data?.optString("by"))
+            }
+
+            socket?.on("call_timeout") { args ->
+                val data = args.getOrNull(0) as? JSONObject ?: return@on
+                service.onCallTimeout(data?.optString("role"), data?.optString("callId"))
+            }
+
+            socket?.on("call_signal") { args ->
+                val data = args.getOrNull(0) as? JSONObject ?: return@on
+                val signalData = data.optJSONObject("data") ?: return@on
+                service.onCallSignal(signalData)
+            }
+
             socket?.on(Socket.EVENT_DISCONNECT) {
                 Log.w("SocketManager", "Соединение разорвано")
             }
@@ -116,6 +149,39 @@ class SocketManager(
     fun acceptAlert() {
         socket?.emit("accept_alert")
         service.onAlertAccepted()
+    }
+
+    // ---------- Звонки ----------
+
+    fun sendCallRequest(targetUserId: String) {
+        socket?.emit("call_request", JSONObject().apply {
+            put("targetUserId", targetUserId)
+        })
+    }
+
+    fun acceptCall(callId: String) {
+        socket?.emit("call_accept", JSONObject().apply {
+            put("callId", callId)
+        })
+    }
+
+    fun rejectCall(callId: String) {
+        socket?.emit("call_reject", JSONObject().apply {
+            put("callId", callId)
+        })
+    }
+
+    fun endCall(callId: String) {
+        socket?.emit("call_end", JSONObject().apply {
+            put("callId", callId)
+        })
+    }
+
+    fun sendCallSignal(callId: String, signalData: JSONObject) {
+        socket?.emit("call_signal", JSONObject().apply {
+            put("callId", callId)
+            put("data", signalData)
+        })
     }
 
     fun requestLogs(onResult: (List<LogEntry>) -> Unit) {

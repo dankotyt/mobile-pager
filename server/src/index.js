@@ -40,6 +40,7 @@ const PORT = process.env.PORT || 3000;
 const KEYCLOAK_REALM_URL = process.env.KEYCLOAK_REALM_URL || 'http://keycloak:8080/realms/your-realm';
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '*';
 const ALERT_TIMEOUT_MS = Number(process.env.ALERT_TIMEOUT_MS || 30_000);
+const CALL_TIMEOUT_MS = Number(process.env.CALL_TIMEOUT_MS || 30_000);
 const MAX_LOG_ENTRIES_IN_MEMORY = 500;
 
 // ---------- Логирование ----------
@@ -67,7 +68,7 @@ function log(level, component, message, data = null) {
 }
 
 // ---------- Журнал событий оповещений ----------
-/** @type {{type: 'sent'|'accepted'|'timeout', from?: string, to?: string, by?: string, timestamp: number}[]} */
+/** @type {{type: 'sent'|'accepted'|'timeout'|'call_started'|'call_accepted'|'call_ended'|'call_rejected'|'call_timeout', from?: string, to?: string, by?: string, timestamp: number}[]} */
 const alertLog = [];
 
 function appendAlertLog(entry) {
@@ -121,6 +122,10 @@ const io = new Server(server, {
 const clients = new Map();
 // userId -> Timeout, для сброса зависшего alerting
 const alertTimers = new Map();
+// callId -> { callerId, calleeId }
+const activeCalls = new Map();
+// callId -> Timeout, для таймаута звонка
+const callTimers = new Map();
 
 // JWKS клиент для проверки подписи токена Keycloak
 const jwks = jwksClient({
@@ -251,8 +256,128 @@ io.on('connection', (socket) => {
     ack({ logs: alertLog.slice(-200) });
   });
 
+  // ---------- Звонки ----------
+
+  socket.on('call_request', ({ targetUserId }) => {
+    if (targetUserId === userId) {
+      socket.emit('error', { message: 'Нельзя звонить самому себе' });
+      return;
+    }
+    // Проверяем, что инициатор не в другом звонке
+    for (const [cid, call] of activeCalls) {
+      if (call.callerId === userId || call.calleeId === userId) {
+        socket.emit('error', { message: 'Вы уже в звонке' });
+        return;
+      }
+    }
+    const target = clients.get(targetUserId);
+    if (!target || target.status !== 'online') {
+      socket.emit('error', { message: 'Пользователь недоступен' });
+      return;
+    }
+    // Проверяем, что цель не в звонке
+    for (const [cid, call] of activeCalls) {
+      if (call.callerId === targetUserId || call.calleeId === targetUserId) {
+        socket.emit('error', { message: 'Пользователь уже в звонке' });
+        return;
+      }
+    }
+
+    const callId = `call_${userId}_${targetUserId}_${Date.now()}`;
+    activeCalls.set(callId, { callerId: userId, calleeId: targetUserId });
+    io.to([...target.socketIds]).emit('incoming_call', { from: userId, callId });
+    log('INFO', 'call', `Звонок ${callId}: ${userId} -> ${targetUserId}`);
+
+    // Таймаут звонка
+    const timer = setTimeout(() => {
+      const call = activeCalls.get(callId);
+      if (call) {
+        activeCalls.delete(callId);
+        const callerEntry = clients.get(call.callerId);
+        const calleeEntry = clients.get(call.calleeId);
+        if (callerEntry) {
+          io.to([...callerEntry.socketIds]).emit('call_timeout', { role: 'caller', callId });
+        }
+        if (calleeEntry) {
+          io.to([...calleeEntry.socketIds]).emit('call_timeout', { role: 'callee', callId });
+        }
+        appendAlertLog({ type: 'call_timeout', from: call.callerId, to: call.calleeId, timestamp: Date.now() });
+      }
+      callTimers.delete(callId);
+    }, CALL_TIMEOUT_MS);
+    callTimers.set(callId, timer);
+  });
+
+  socket.on('call_accept', ({ callId }) => {
+    const call = activeCalls.get(callId);
+    if (!call || call.calleeId !== userId) return;
+    clearTimeout(callTimers.get(callId));
+    callTimers.delete(callId);
+    const callerEntry = clients.get(call.callerId);
+    if (callerEntry) {
+      io.to([...callerEntry.socketIds]).emit('call_accepted', { by: userId, callId });
+    }
+    appendAlertLog({ type: 'call_started', from: call.callerId, to: call.calleeId, timestamp: Date.now() });
+    log('INFO', 'call', `Звонок ${callId} принят: ${userId}`);
+  });
+
+  socket.on('call_reject', ({ callId }) => {
+    const call = activeCalls.get(callId);
+    if (!call) return;
+    clearTimeout(callTimers.get(callId));
+    callTimers.delete(callId);
+    activeCalls.delete(callId);
+    const callerEntry = clients.get(call.callerId);
+    if (callerEntry) {
+      io.to([...callerEntry.socketIds]).emit('call_rejected', { by: userId, callId });
+    }
+    appendAlertLog({ type: 'call_rejected', from: call.callerId, to: call.calleeId, timestamp: Date.now() });
+    log('INFO', 'call', `Звонок ${callId} отклонён: ${userId}`);
+  });
+
+  socket.on('call_end', ({ callId }) => {
+    const call = activeCalls.get(callId);
+    if (!call) return;
+    clearTimeout(callTimers.get(callId));
+    callTimers.delete(callId);
+    activeCalls.delete(callId);
+    const peerId = call.callerId === userId ? call.calleeId : call.callerId;
+    const peerEntry = clients.get(peerId);
+    if (peerEntry) {
+      io.to([...peerEntry.socketIds]).emit('call_ended', { by: userId, callId });
+    }
+    appendAlertLog({ type: 'call_ended', from: call.callerId, to: call.calleeId, timestamp: Date.now() });
+    log('INFO', 'call', `Звонок ${callId} завершён: ${userId}`);
+  });
+
+  socket.on('call_signal', ({ callId, data }) => {
+    const call = activeCalls.get(callId);
+    if (!call) return;
+    const peerId = call.callerId === userId ? call.calleeId : call.callerId;
+    const peerEntry = clients.get(peerId);
+    if (peerEntry) {
+      io.to([...peerEntry.socketIds]).emit('call_signal', { callId, data, from: userId });
+    }
+  });
+
   socket.on('disconnect', () => {
     log('INFO', 'socket', `Отключён: ${userId}`, { socketId: socket.id });
+
+    // Завершаем активные звонки при отключении
+    for (const [callId, call] of activeCalls) {
+      if (call.callerId === userId || call.calleeId === userId) {
+        clearTimeout(callTimers.get(callId));
+        callTimers.delete(callId);
+        activeCalls.delete(callId);
+        const peerId = call.callerId === userId ? call.calleeId : call.callerId;
+        const peerEntry = clients.get(peerId);
+        if (peerEntry) {
+          io.to([...peerEntry.socketIds]).emit('call_ended', { by: userId, callId });
+        }
+        appendAlertLog({ type: 'call_ended', from: call.callerId, to: call.calleeId, timestamp: Date.now() });
+      }
+    }
+
     const user = clients.get(userId);
     if (!user) return;
     user.socketIds.delete(socket.id);
@@ -264,11 +389,21 @@ io.on('connection', (socket) => {
 });
 
 function broadcastList() {
-  const list = Array.from(clients.entries()).map(([id, data]) => ({
-    id,
-    status: data.status,
-    isDispatcher: data.roles.includes('dispatcher'),
-  }));
+  const list = Array.from(clients.entries()).map(([id, data]) => {
+    let onCall = false;
+    for (const call of activeCalls.values()) {
+      if (call.callerId === id || call.calleeId === id) {
+        onCall = true;
+        break;
+      }
+    }
+    return {
+      id,
+      status: data.status,
+      isDispatcher: data.roles.includes('dispatcher'),
+      onCall,
+    };
+  });
   io.emit('clients_update', list);
   log('DEBUG', 'socket', `Список клиентов обновлён: ${list.map(c => `${c.id}(${c.status})`).join(', ')}`);
 }

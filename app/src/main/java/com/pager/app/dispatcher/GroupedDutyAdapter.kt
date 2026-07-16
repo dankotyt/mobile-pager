@@ -23,7 +23,8 @@ private sealed class Row {
  * Другие диспетчеры (isDispatcher == true) в список не попадают вовсе.
  */
 class GroupedDutyAdapter(
-    private val onAlertClick: (targetUserId: String) -> Unit
+    private val onAlertClick: (targetUserId: String) -> Unit,
+    private val onCallClick: (targetUserId: String) -> Unit
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private var rows: List<Row> = emptyList()
@@ -68,6 +69,7 @@ class GroupedDutyAdapter(
         val name: TextView = view.findViewById(R.id.userName)
         val status: TextView = view.findViewById(R.id.userStatus)
         val alertButton: Button = view.findViewById(R.id.alertButton)
+        val callButton: Button = view.findViewById(R.id.callButton)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -85,13 +87,17 @@ class GroupedDutyAdapter(
             is Row.UserRow -> {
                 val h = holder as UserHolder
                 h.name.text = row.user.id
-                h.status.text = when (row.user.status) {
-                    "online" -> "На месте"
-                    "alerting" -> "Вызывается"
+                h.status.text = when {
+                    row.user.onCall -> "В звонке"
+                    row.user.status == "online" -> "На месте"
+                    row.user.status == "alerting" -> "Вызывается"
                     else -> "Не на месте"
                 }
-                h.alertButton.isEnabled = row.user.status == "online"
+                val canInteract = row.user.status == "online" && !row.user.onCall
+                h.alertButton.isEnabled = canInteract
                 h.alertButton.setOnClickListener { onAlertClick(row.user.id) }
+                h.callButton.isEnabled = canInteract
+                h.callButton.setOnClickListener { onCallClick(row.user.id) }
             }
         }
     }

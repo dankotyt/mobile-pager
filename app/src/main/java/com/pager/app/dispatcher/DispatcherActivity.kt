@@ -46,7 +46,10 @@ class DispatcherActivity : AppCompatActivity() {
 
         recyclerView = findViewById(R.id.dutyRecyclerView)
         recyclerView.layoutManager = LinearLayoutManager(this)
-        adapter = GroupedDutyAdapter { targetId -> alertService?.sendAlert(targetId) }
+        adapter = GroupedDutyAdapter(
+            onAlertClick = { targetId -> alertService?.sendAlert(targetId) },
+            onCallClick = { targetId -> alertService?.sendCallRequest(targetId) }
+        )
         recyclerView.adapter = adapter
 
         findViewById<Button>(R.id.manageGroupsButton).setOnClickListener {
@@ -65,6 +68,15 @@ class DispatcherActivity : AppCompatActivity() {
         }
         AlertService.alertTimeoutTarget.observe(this) { target ->
             if (target != null) Toast.makeText(this, "$target не ответил вовремя", Toast.LENGTH_SHORT).show()
+        }
+        AlertService.callAcceptedBy.observe(this) { by ->
+            if (by != null) Toast.makeText(this, "$by принял звонок", Toast.LENGTH_SHORT).show()
+        }
+        AlertService.callRejectedBy.observe(this) { by ->
+            if (by != null) Toast.makeText(this, "$by отклонил звонок", Toast.LENGTH_SHORT).show()
+        }
+        AlertService.callTimeoutRole.observe(this) { role ->
+            if (role != null) Toast.makeText(this, "Нет ответа на звонок", Toast.LENGTH_SHORT).show()
         }
     }
 

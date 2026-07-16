@@ -44,6 +44,7 @@ dependencies {
     implementation(libs.lifecycle.livedata.ktx)
     implementation(libs.activity.ktx)
     implementation(libs.material)
+    implementation("io.getstream:stream-webrtc-android:1.3.10")
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
