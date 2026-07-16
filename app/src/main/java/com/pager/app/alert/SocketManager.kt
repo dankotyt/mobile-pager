@@ -17,8 +17,10 @@ import io.socket.client.IO
 import io.socket.client.Socket
 import org.json.JSONArray
 import org.json.JSONObject
+import android.annotation.SuppressLint
 import java.net.URISyntaxException
 
+@SuppressLint("MissingPermission")
 class SocketManager(
     private val token: String,
     private val userId: String,

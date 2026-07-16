@@ -1,5 +1,6 @@
 package com.pager.app.alert
 
+import android.Manifest
 import android.app.*
 import android.content.Context
 import android.content.Intent
@@ -8,6 +9,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
+import androidx.annotation.RequiresPermission
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.MutableLiveData
@@ -72,6 +74,7 @@ class AlertService : Service() {
         clientsList.postValue(list)
     }
 
+    @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
     fun onIncomingAlert(from: String) {
         if (wakeLock?.isHeld != true) {
             wakeLock?.acquire(10 * 60 * 1000L)
@@ -92,6 +95,7 @@ class AlertService : Service() {
         socketManager?.startAlertSound()
     }
 
+    @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
     fun onAlertAccepted() {
         socketManager?.stopAlertSound()
         if (wakeLock?.isHeld == true) wakeLock?.release()
@@ -102,6 +106,7 @@ class AlertService : Service() {
         alertAcceptedBy.postValue(by)
     }
 
+    @RequiresPermission(Manifest.permission.POST_NOTIFICATIONS)
     fun onAlertTimeout() {
         socketManager?.stopAlertSound()
         if (wakeLock?.isHeld == true) wakeLock?.release()
