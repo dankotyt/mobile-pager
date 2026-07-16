@@ -1,5 +1,4 @@
-// AlertService.kt
-package com.pager.app
+package com.pager.app.alert
 
 import android.app.*
 import android.content.Context
@@ -12,21 +11,9 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.MutableLiveData
-
-// ИСПРАВЛЕНИЯ / ДОПОЛНЕНИЯ по сравнению с предыдущей версией:
-// 1. При отсутствии токена/userId сервис останавливает себя (stopSelf), а не остаётся
-//    "живым", но нефункциональным foreground-сервисом.
-// 2. WakeLock держится на всё время активного оповещения, а не 60 секунд.
-// 3. Добавлен LocalBinder + LiveData (clientsList, alertAcceptedBy, alertTimeoutTarget) —
-//    это то, через что MainActivity/AlertActivity общаются с уже работающим сервисом
-//    (отправка оповещения, список дежурных, приём оповещения).
-// 4. Разделены два разных события с одинаковым по смыслу, но разным названием в протоколе:
-//    - onAlertTimeout() — вызывается на устройстве ПОЛУЧАТЕЛЯ (кому звонили), сервер
-//      сообщил, что таймаут истёк — нужно заглушить сигнал.
-//    - onAlertTimeoutForSender() — вызывается на устройстве ОТПРАВИТЕЛЯ, просто
-//      информирует, что адресат не ответил (без звука/wakelock, их тут и не было).
-//    Аналогично для onAlertAccepted() (локальное нажатие "Принять" на этом устройстве)
-//    и onAlertAcceptedByTarget() (отправителю сообщили, что где-то приняли).
+import com.pager.app.R
+import com.pager.app.duty.DutyUser
+import com.pager.app.log.LogEntry
 
 class AlertService : Service() {
 
@@ -73,8 +60,6 @@ class AlertService : Service() {
         super.onDestroy()
     }
 
-    // ---------- Вызывается из MainActivity/AlertActivity через биндинг ----------
-
     fun sendAlert(targetUserId: String) {
         socketManager?.sendAlert(targetUserId)
     }
@@ -83,15 +68,13 @@ class AlertService : Service() {
         socketManager?.acceptAlert()
     }
 
-    // ---------- Вызывается из SocketManager при событиях от сервера ----------
-
     fun onClientsUpdate(list: List<DutyUser>) {
         clientsList.postValue(list)
     }
 
     fun onIncomingAlert(from: String) {
         if (wakeLock?.isHeld != true) {
-            wakeLock?.acquire(10 * 60 * 1000L) // предохранитель на 10 минут
+            wakeLock?.acquire(10 * 60 * 1000L)
         }
         val acceptIntent = Intent(this, AlertActivity::class.java).apply {
             putExtra("from", from)
@@ -103,35 +86,28 @@ class AlertService : Service() {
         )
         val notification = buildNotification("Вас оповещает $from")
             .addAction(R.drawable.ic_accept, "Принять", pendingAccept)
-            // Полноэкранный intent — корректный способ показать экран поверх блокировки
-            // для звонко-подобных оповещений (в отличие от прямого startActivity из сервиса,
-            // который на современных Android ограничен и может не сработать).
             .setFullScreenIntent(pendingAccept, true)
             .build()
         NotificationManagerCompat.from(this).notify(NOTIF_ID, notification)
         socketManager?.startAlertSound()
     }
 
-    /** Локальное нажатие "Принять" на этом устройстве (мы — адресат). */
     fun onAlertAccepted() {
         socketManager?.stopAlertSound()
         if (wakeLock?.isHeld == true) wakeLock?.release()
         NotificationManagerCompat.from(this).notify(NOTIF_ID, buildNotification("Готов к работе").build())
     }
 
-    /** Мы — отправитель, и сервер сообщил, что адресат принял оповещение. */
     fun onAlertAcceptedByTarget(by: String?) {
         alertAcceptedBy.postValue(by)
     }
 
-    /** Мы — адресат, сервер сообщил, что время на реакцию истекло: глушим сигнал. */
     fun onAlertTimeout() {
         socketManager?.stopAlertSound()
         if (wakeLock?.isHeld == true) wakeLock?.release()
         NotificationManagerCompat.from(this).notify(NOTIF_ID, buildNotification("Оповещение истекло").build())
     }
 
-    /** Мы — отправитель, сервер сообщил, что адресат не ответил вовремя. */
     fun onAlertTimeoutForSender(targetUserId: String?) {
         alertTimeoutTarget.postValue(targetUserId)
     }
@@ -140,13 +116,11 @@ class AlertService : Service() {
         Log.w("AlertService", "Ошибка от сервера: $message")
     }
 
-    /** Новая запись журнала пришла в реальном времени (только для диспетчеров, см. сервер). */
     fun onLogUpdate(entry: LogEntry) {
         val current = logEntries.value.orEmpty()
         logEntries.postValue(current + entry)
     }
 
-    /** Вызывается при открытии LogActivity — подтягивает снимок последних записей с сервера. */
     fun loadInitialLogs() {
         socketManager?.requestLogs { list -> logEntries.postValue(list) }
     }
@@ -169,7 +143,6 @@ class AlertService : Service() {
         fun start(context: Context) = context.startForegroundService(Intent(context, AlertService::class.java))
         fun stop(context: Context) = context.stopService(Intent(context, AlertService::class.java))
 
-        // Общее состояние для UI, наблюдается из MainActivity/AlertActivity.
         val clientsList = MutableLiveData<List<DutyUser>>(emptyList())
         val alertAcceptedBy = MutableLiveData<String?>(null)
         val alertTimeoutTarget = MutableLiveData<String?>(null)

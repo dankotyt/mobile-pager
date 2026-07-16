@@ -1,11 +1,13 @@
-// DutyActivity.kt
-package com.pager.app
+package com.pager.app.duty
 
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import com.pager.app.R
+import com.pager.app.alert.AlertService
+import com.pager.app.auth.MainActivity
 
 /**
  * Домашний экран дежурного. Сам приём оповещений не привязан к этому экрану —
@@ -25,7 +27,6 @@ class DutyActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.logoutButton).setOnClickListener { logout() }
 
-        // Убедимся, что AlertService работает (может быть убит после force-stop)
         AlertService.start(this)
     }
 

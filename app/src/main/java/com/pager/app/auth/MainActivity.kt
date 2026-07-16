@@ -1,5 +1,4 @@
-// MainActivity.kt
-package com.pager.app
+package com.pager.app.auth
 
 import android.Manifest
 import android.app.PendingIntent
@@ -17,6 +16,10 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import com.pager.app.R
+import com.pager.app.alert.AlertService
+import com.pager.app.dispatcher.DispatcherActivity
+import com.pager.app.duty.DutyActivity
 import net.openid.appauth.AppAuthConfiguration
 import net.openid.appauth.AuthorizationException
 import net.openid.appauth.AuthorizationRequest
@@ -32,14 +35,6 @@ import java.net.URL
 
 /**
  * Экран входа: две кнопки — "Войти как дежурный" и "Войти как диспетчер".
- *
- * Обе кнопки ведут через один и тот же логин Keycloak (AppAuth, PKCE). После получения
- * токена проверяется, что в нём реально есть выбранная роль (realm_access.roles) —
- * так что диспетчером/дежурным нельзя стать просто нажав другую кнопку, роль должна
- * быть выдана администратором в Keycloak. Если роли нет — показываем ошибку и не пускаем.
- *
- * После успешной проверки роль сохраняется локально и МэйнActivity переходит на
- * DutyActivity либо DispatcherActivity и завершает себя.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -48,8 +43,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var dispatcherButton: Button
     private lateinit var registerButton: Button
 
-    // Роль, которую пользователь выбрал нажатием кнопки — используется только для того,
-    // чтобы понять, какую роль проверять в токене после логина.
     private var pendingRole: String? = null
 
     private val notificationPermissionLauncher =
@@ -76,7 +69,6 @@ class MainActivity : AppCompatActivity() {
 
         handleAuthResponseIfPresent(intent)
 
-        // Автологин работает при обычном запуске, но НЕ после нажатия "Выйти"
         val fromLogout = intent?.getBooleanExtra("logged_out", false) == true
         if (!fromLogout && hasValidSession()) {
             val role = savedRole() ?: "duty"
@@ -103,7 +95,6 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("auth", MODE_PRIVATE).getString("role", null)
 
     private fun startLogin(role: String) {
-        // Очищаем старую сессию, чтобы войти под другим пользователем
         getSharedPreferences("auth", MODE_PRIVATE).edit().clear().apply()
 
         pendingRole = role
@@ -118,7 +109,7 @@ class MainActivity : AppCompatActivity() {
             Uri.parse(Config.REDIRECT_URI)
         )
             .setScope("openid profile")
-            .setPrompt("login")  // Принудительно показать форму логина Keycloak
+            .setPrompt("login")
             .build()
 
         val completedIntent = PendingIntent.getActivity(
@@ -151,7 +142,6 @@ class MainActivity : AppCompatActivity() {
                 return@performTokenRequest
             }
             if (!roles.contains(role)) {
-                // Пользователь нажал кнопку роли, которой у него нет в Keycloak.
                 runOnUiThread {
                     toast(
                         if (role == "dispatcher") "У вас нет прав диспетчера"
@@ -208,7 +198,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
-    /** Декодирует payload JWT (подпись уже проверена Keycloak/сервером) и берёт указанное поле. */
     private fun extractClaim(jwt: String, claim: String): String? = try {
         JSONObject(decodeJwtPayload(jwt)).optString(claim).ifEmpty { null }
     } catch (e: Exception) {
@@ -241,7 +230,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        /** Разрешает HTTP для разработки (AppAuth по умолчанию требует HTTPS). */
         val DevConnectionBuilder = ConnectionBuilder { uri ->
             val conn = URL(uri.toString()).openConnection() as HttpURLConnection
             conn.connectTimeout = 15_000

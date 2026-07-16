@@ -1,5 +1,4 @@
-// LogActivity.kt
-package com.pager.app
+package com.pager.app.log
 
 import android.content.ComponentName
 import android.content.Context
@@ -10,6 +9,8 @@ import android.os.IBinder
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.pager.app.R
+import com.pager.app.alert.AlertService
 
 /**
  * Журнал: кто/кого/когда оповестил, кто/когда принял, что истекло по таймауту.

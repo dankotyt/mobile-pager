@@ -1,5 +1,4 @@
-// LogAdapter.kt
-package com.pager.app
+package com.pager.app.log
 
 import android.view.LayoutInflater
 import android.view.View
@@ -34,10 +33,10 @@ class LogAdapter : RecyclerView.Adapter<LogAdapter.ViewHolder>() {
         val entry = items[position]
         val time = formatter.format(Date(entry.timestamp))
         holder.text.text = when (entry.type) {
-            "sent" -> "$time — ${entry.from} оповестил ${entry.to}"
-            "accepted" -> "$time — ${entry.by} принял оповещение от ${entry.from}"
-            "timeout" -> "$time — ${entry.to} не ответил на оповещение от ${entry.from}"
-            else -> "$time — неизвестное событие"
+            "sent" -> "$time \u2014 ${entry.from} оповестил ${entry.to}"
+            "accepted" -> "$time \u2014 ${entry.by} принял оповещение от ${entry.from}"
+            "timeout" -> "$time \u2014 ${entry.to} не ответил на оповещение от ${entry.from}"
+            else -> "$time \u2014 неизвестное событие"
         }
     }
 

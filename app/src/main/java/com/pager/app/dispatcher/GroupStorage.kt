@@ -1,5 +1,4 @@
-// GroupStorage.kt
-package com.pager.app
+package com.pager.app.dispatcher
 
 import android.content.Context
 import org.json.JSONArray

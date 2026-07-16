@@ -1,5 +1,4 @@
-// LogEntry.kt
-package com.pager.app
+package com.pager.app.log
 
 /**
  * Запись журнала: кто/кого/когда оповестил, кто/когда принял, либо что оповещение

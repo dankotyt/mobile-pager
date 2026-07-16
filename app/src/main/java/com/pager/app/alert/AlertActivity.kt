@@ -1,5 +1,4 @@
-// AlertActivity.kt
-package com.pager.app
+package com.pager.app.alert
 
 import android.content.ComponentName
 import android.content.Context
@@ -12,6 +11,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import com.pager.app.R
 
 /**
  * Открывается по нажатию на уведомление / full-screen intent, когда кто-то
@@ -27,7 +27,7 @@ class AlertActivity : AppCompatActivity() {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             alertService = (binder as AlertService.LocalBinder).getService()
             bound = true
-            acceptButton.isEnabled = true // сервис уже работает, биндинг обычно мгновенный
+            acceptButton.isEnabled = true
         }
         override fun onServiceDisconnected(name: ComponentName?) {
             alertService = null
@@ -44,7 +44,7 @@ class AlertActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.alertFromText).text = "Вас оповещает: $from"
 
         acceptButton = findViewById(R.id.acceptButton)
-        acceptButton.isEnabled = false // включится, когда привяжемся к сервису
+        acceptButton.isEnabled = false
         acceptButton.setOnClickListener {
             alertService?.acceptCurrentAlert()
             finish()

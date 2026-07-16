@@ -1,5 +1,4 @@
-// DutyUser.kt
-package com.pager.app
+package com.pager.app.duty
 
 data class DutyUser(
     val id: String,

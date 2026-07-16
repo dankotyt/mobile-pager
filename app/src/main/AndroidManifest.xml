@@ -8,7 +8,6 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Нужно для notification.setFullScreenIntent() на Android 14+ (API 34) -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <application
@@ -19,7 +18,7 @@
         android:theme="@style/Theme.AppCompat.DayNight">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".auth.MainActivity"
             android:exported="true"
             android:launchMode="singleTask">
             <intent-filter>
@@ -29,18 +28,17 @@
         </activity>
 
         <activity
-            android:name=".AlertActivity"
+            android:name=".alert.AlertActivity"
             android:exported="false"
             android:launchMode="singleTask"
             android:showOnLockScreen="true" />
 
-        <activity android:name=".DutyActivity" android:exported="false" />
-        <activity android:name=".DispatcherActivity" android:exported="false" />
-        <activity android:name=".GroupManagementActivity" android:exported="false" />
-        <activity android:name=".LogActivity" android:exported="false" />
-        <activity android:name=".RegisterActivity" android:exported="false" />
+        <activity android:name=".duty.DutyActivity" android:exported="false" />
+        <activity android:name=".dispatcher.DispatcherActivity" android:exported="false" />
+        <activity android:name=".dispatcher.GroupManagementActivity" android:exported="false" />
+        <activity android:name=".log.LogActivity" android:exported="false" />
+        <activity android:name=".auth.RegisterActivity" android:exported="false" />
 
-        <!-- Принимает redirect от Keycloak после логина в браузере (AppAuth) -->
         <activity
             android:name="net.openid.appauth.RedirectUriReceiverActivity"
             android:exported="true">
@@ -48,14 +46,12 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <!-- Схема должна совпадать с Config.REDIRECT_URI и с
-                     Valid redirect URIs в настройках клиента Keycloak -->
                 <data android:scheme="com.pager.app" />
             </intent-filter>
         </activity>
 
         <service
-            android:name=".AlertService"
+            android:name=".alert.AlertService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

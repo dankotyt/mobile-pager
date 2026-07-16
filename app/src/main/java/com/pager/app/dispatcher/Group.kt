@@ -1,5 +1,4 @@
-// Group.kt
-package com.pager.app
+package com.pager.app.dispatcher
 
 /**
  * Группа дежурных, которую диспетчер создаёт для удобного отображения списка.

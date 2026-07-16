@@ -1,5 +1,4 @@
-// Config.kt
-package com.pager.app
+package com.pager.app.auth
 
 /**
  * Единое место для адресов сервера/Keycloak.

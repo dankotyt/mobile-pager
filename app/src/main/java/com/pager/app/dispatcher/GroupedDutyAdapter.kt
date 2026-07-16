@@ -1,5 +1,4 @@
-// GroupedDutyAdapter.kt
-package com.pager.app
+package com.pager.app.dispatcher
 
 import android.view.LayoutInflater
 import android.view.View
@@ -7,6 +6,8 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import com.pager.app.R
+import com.pager.app.duty.DutyUser
 
 private const val TYPE_HEADER = 0
 private const val TYPE_USER = 1

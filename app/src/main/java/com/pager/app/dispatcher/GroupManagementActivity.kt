@@ -1,5 +1,4 @@
-// GroupManagementActivity.kt
-package com.pager.app
+package com.pager.app.dispatcher
 
 import android.app.AlertDialog
 import android.os.Bundle
@@ -14,6 +13,9 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.pager.app.R
+import com.pager.app.alert.AlertService
+import com.pager.app.duty.DutyUser
 import java.util.UUID
 
 /**
@@ -94,7 +96,6 @@ class GroupManagementActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Диалог выбора участников группы — чекбоксы по текущему списку дежурных с сервера. */
     private fun showMembersDialog(group: Group) {
         val allDuty = AlertService.clientsList.value.orEmpty().filter { !it.isDispatcher }
         if (allDuty.isEmpty()) {

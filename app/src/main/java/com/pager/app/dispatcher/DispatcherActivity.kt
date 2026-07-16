@@ -1,5 +1,4 @@
-// DispatcherActivity.kt
-package com.pager.app
+package com.pager.app.dispatcher
 
 import android.content.ComponentName
 import android.content.Context
@@ -12,6 +11,11 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.pager.app.R
+import com.pager.app.alert.AlertService
+import com.pager.app.auth.MainActivity
+import com.pager.app.duty.DutyUser
+import com.pager.app.log.LogActivity
 
 /**
  * Домашний экран диспетчера: список дежурных (сгруппированный локально, см. GroupStorage),
@@ -66,7 +70,6 @@ class DispatcherActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Группы могли измениться в GroupManagementActivity — перерисовываем список.
         refreshList(AlertService.clientsList.value.orEmpty())
     }
 
